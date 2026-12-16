@@ -15,9 +15,27 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 COPY --from=builder /app/.venv /app/.venv
+COPY --chmod=755 <<-"EOF" /app/.venv/bin/healthcheck
+#!/app/.venv/bin/python
+import os, sys, urllib.request
+
+host = os.getenv("HOST") or "127.0.0.1"
+host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+port = os.getenv("PORT") or "5000"
+
+try:
+    urllib.request.urlopen(f"http://{host}:{port}/health", timeout=2)
+except Exception:
+    sys.exit(1)
+EOF
+
 COPY pyproject.toml .
 COPY src ./src
 
 ENV PYTHONPATH="/app/src"
 ENV PATH="/app/.venv/bin:$PATH"
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["healthcheck"]
+
 ENTRYPOINT ["python", "-m", "absranobedb.main", "--cache-dir", "/app/cache"]

@@ -288,7 +288,14 @@ async def gather_matches(
     return [task.result() for task in tasks]
 
 
-async def search(request: web.Request) -> web.Response:
+async def health_handler(request: web.Request) -> web.Response:
+    session: aiohttp.ClientSession | None = request.app.get('client_session')
+    if session is None or session.closed:
+        return web.json_response({'status': 'unhealthy'}, status=503)
+    return web.json_response({'status': 'ok'})
+
+
+async def search_handler(request: web.Request) -> web.Response:
     if not (query := request.query.get('query')):
         logger.warning('received search request with empty query')
         return web.json_response({'error': 'empty query'}, status=400)
@@ -343,9 +350,9 @@ async def search(request: web.Request) -> web.Response:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--host', type=str, default='0.0.0.0')  # noqa: S104
-    parser.add_argument('--port', type=int, default=5000)
-    parser.add_argument('--cache-dir', type=str)
+    parser.add_argument('--host', type=str, default=os.getenv('HOST', '0.0.0.0'))  # noqa: S104
+    parser.add_argument('--port', type=int, default=int(os.getenv('PORT', '5000')))
+    parser.add_argument('--cache-dir', type=str, default=os.getenv('CACHE_DIR'))
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -377,7 +384,8 @@ def main() -> None:
     app = web.Application()
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
-    app.router.add_get('/search', search)
+    app.router.add_get('/health', health_handler)
+    app.router.add_get('/search', search_handler)
 
     async def run_server() -> None:
         runner = web.AppRunner(app)

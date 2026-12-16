@@ -24,7 +24,7 @@ from absranobedb.main import (
     extract_title,
     extract_year,
     scrape_cover,
-    search,
+    search_handler,
 )
 
 asyncio_test = pytest.mark.asyncio(loop_scope='function')
@@ -48,7 +48,7 @@ async def mock_app() -> AsyncIterator[web.Application]:
 async def test_search_endpoint(mock_app: web.Application) -> None:
     target_path = '/search?query=KIZUMONOGATARI&author=Nisio+Isin'
     request = make_mocked_request('GET', target_path, app=mock_app)
-    response = await search(request)
+    response = await search_handler(request)
     assert response.status == 200
 
     assert response.body is not None
